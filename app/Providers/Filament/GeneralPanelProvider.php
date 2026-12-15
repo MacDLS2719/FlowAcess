@@ -2,11 +2,11 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\General\Pages\GeneralDashboard;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -34,7 +34,7 @@ class GeneralPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/General/Resources'), for: 'App\\Filament\\General\\Resources')
             ->discoverPages(in: app_path('Filament/General/Pages'), for: 'App\\Filament\\General\\Pages')
             ->pages([
-                Pages\Dashboard::class,
+                GeneralDashboard::class,
                 \App\Filament\Pages\AgendaCalendario::class,
                 \App\Filament\Pages\CustomerTracking::class,
                 \App\Filament\Pages\Reportes::class,

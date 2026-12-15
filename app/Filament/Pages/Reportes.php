@@ -3,11 +3,9 @@
 namespace App\Filament\Pages;
 
 use Filament\Pages\Page;
-use App\Models\Process;
+use App\Models\Customer;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Collection;
-use App\Models\Customer;
 
 class Reportes extends Page
 {
@@ -21,48 +19,53 @@ class Reportes extends Page
     public $estadoCliente;
     public $resultados = [];
 
+    /**
+     * BUSCAR REPORTES
+     */
     public function buscar()
     {
-        $query = Customer::with('processes');
+        $this->validate([
+            'fechaInicio' => ['required', 'date'],
+            'fechaFin' => ['required', 'date', 'after_or_equal:fechaInicio'],
+            'estadoProceso' => ['nullable', 'string'],
+            'estadoCliente' => ['nullable', 'string'],
+        ], [
+            'fechaInicio.required' => 'La fecha inicial es obligatoria.',
+            'fechaFin.required' => 'La fecha final es obligatoria.',
+            'fechaFin.after_or_equal' => 'La fecha final debe ser igual o posterior a la fecha inicial.',
+        ]);
 
-        // 🔹 FILTRO ESTADO CLIENTE
-        if ($this->estadoCliente) {
-            $query->where('EstadoCustomer', $this->estadoCliente);
-        }
+        // FILTROS DE LOS PROCESOS
+        $filtrosProceso = function ($query) {
+            $query->whereDate('FechaInicio', '>=', $this->fechaInicio)
+                ->whereDate('FechaInicio', '<=', $this->fechaFin);
 
-        // 🔹 DETECTAR SI HAY FILTROS DE PROCESS
-        $tieneFiltroProceso = $this->estadoProceso || $this->fechaInicio || $this->fechaFin;
+            if (!empty($this->estadoProceso)) {
+                $query->where('EstadoActual', $this->estadoProceso);
+            }
 
-        if ($tieneFiltroProceso) {
+            $query->orderByDesc('FechaInicio');
+        };
 
-            // 👉 SOLO clientes que tengan process con filtros
-            $query->whereHas('processes', function ($sub) {
+        $query = Customer::query()
+            ->with([
+                'processes' => $filtrosProceso
+            ])
+            ->whereHas('processes', $filtrosProceso);
 
-                if ($this->estadoProceso) {
-                    $sub->where('Estado', $this->estadoProceso);
-                }
-
-                if ($this->fechaInicio) {
-                    $sub->whereDate('Fecha', '>=', $this->fechaInicio);
-                }
-
-                if ($this->fechaFin) {
-                    $sub->whereDate('Fecha', '<=', $this->fechaFin);
-                }
-
-            });
-
-        } else {
-
-            // 👉 SIN filtros de process → traer TODOS
-            $query->with('processes');
-
+        // ESTADO CONTABLE DEL CLIENTE
+        if (!empty($this->estadoCliente)) {
+            $query->where('EstadoContable', $this->estadoCliente);
         }
 
         $this->resultados = $query->get();
     }
 
-    // 📊 EXCEL (SIN CLASE EXTRA)
+
+
+    /**
+     * EXPORTAR A EXCEL
+     */
     public function exportExcel()
     {
         $data = collect($this->resultados)->map(function ($item) {
@@ -73,13 +76,15 @@ class Reportes extends Page
                 'Nombre' => $item->Nombre,
                 'Telefono' => $item->Telefono,
                 'Estado Cliente' => $item->EstadoCustomer,
-                'Estado Proceso' => $proceso->Estado ?? 'Sin proceso',
-                'Fecha' => $proceso->Fecha ?? '-',
+                'Estado Proceso' => $proceso->EstadoActual ?? 'Sin proceso',
+                'Fecha Inicio' => $proceso->FechaInicio ?? '-',
+                'Fecha Cierre' => $proceso->FechaCierre ?? '-',
             ];
         });
 
         return Excel::download(
             new class($data) implements \Maatwebsite\Excel\Concerns\FromCollection {
+
                 protected $data;
 
                 public function __construct($data)
@@ -91,12 +96,15 @@ class Reportes extends Page
                 {
                     return collect($this->data);
                 }
+
             },
             'reporte.xlsx'
         );
     }
 
-    // 📄 PDF (igual que antes)
+    /**
+     * EXPORTAR A PDF
+     */
     public function exportPdf()
     {
         $pdf = Pdf::loadView('pdf.report', [
