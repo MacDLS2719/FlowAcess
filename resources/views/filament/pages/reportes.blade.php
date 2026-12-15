@@ -90,14 +90,15 @@
             <span class="text-red-500">*</span>
             Las fechas son obligatorias. Los estados son opcionales.
         </div>
-
         {{-- BOTONES --}}
         <div class="flex flex-wrap gap-3 mt-6 pt-5 border-t border-gray-200 dark:border-gray-700">
 
+            {{-- BUSCAR --}}
             <button
                 wire:click="buscar"
                 wire:loading.attr="disabled"
-                class="px-5 py-2.5 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-500 transition disabled:opacity-50"
+                style="background-color: #2563eb !important; color: #ffffff !important; border: 1px solid #1d4ed8 !important;"
+                class="px-5 py-2.5 rounded-lg font-bold shadow-md hover:opacity-90 transition"
             >
                 <span wire:loading.remove wire:target="buscar">
                     Buscar resultados
@@ -108,21 +109,28 @@
                 </span>
             </button>
 
+            {{-- EXCEL --}}
             <button
                 wire:click="exportExcel"
-                class="px-5 py-2.5 rounded-lg bg-success-600 text-white font-medium hover:bg-success-500 transition"
+                style="background-color: #15803d !important; color: #ffffff !important; border: 1px solid #166534 !important;"
+                class="px-5 py-2.5 rounded-lg font-bold shadow-md hover:opacity-90 transition"
             >
+                <i class="fas fa-file-excel mr-2" style="color: #ffffff !important;"></i>
                 Exportar Excel
             </button>
 
+            {{-- PDF --}}
             <button
                 wire:click="exportPdf"
-                class="px-5 py-2.5 rounded-lg bg-danger-600 text-white font-medium hover:bg-danger-500 transition"
+                style="background-color: #b91c1c !important; color: #ffffff !important; border: 1px solid #991b1b !important;"
+                class="px-5 py-2.5 rounded-lg font-bold shadow-md hover:opacity-90 transition"
             >
+                <i class="fas fa-file-pdf mr-2" style="color: #ffffff !important;"></i>
                 Exportar PDF
             </button>
 
         </div>
+
     </div>
 
     {{-- RESULTADOS --}}
