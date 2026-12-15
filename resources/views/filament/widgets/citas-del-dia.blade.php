@@ -50,8 +50,20 @@
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
 
             @foreach($citas as $cita)
+                @php
+                    $customerUrl = $cita->customer
+                        ? \App\Filament\Pages\AgendaCalendario::getUrl(['customer' => $cita->customer->IdCustomer])
+                        : null;
+                @endphp
 
-                <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4 shadow-sm">
+                @if($customerUrl)
+                    <a
+                        href="{{ $customerUrl }}"
+                        class="block rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4 shadow-sm transition hover:border-primary-500 hover:shadow-md dark:hover:border-primary-400"
+                    >
+                @else
+                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4 shadow-sm">
+                @endif
 
                     {{-- ENCABEZADO --}}
                     <div class="flex items-center justify-between mb-4">
@@ -132,7 +144,11 @@
                         </div>
                     </div>
 
-                </div>
+                @if($customerUrl)
+                    </a>
+                @else
+                    </div>
+                @endif
 
             @endforeach
 

@@ -50,6 +50,12 @@ class AgendaCalendario extends Page
     {
         $this->currentMonth = now()->month;
         $this->currentYear = now()->year;
+
+        $customerId = request()->integer('customer');
+
+        if ($customerId > 0 && Customer::whereKey($customerId)->exists()) {
+            $this->openModal($customerId, true);
+        }
     }
 
     // =========================
