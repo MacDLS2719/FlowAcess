@@ -31,6 +31,7 @@ class CustomerResource extends Resource
     protected static ?string $navigationLabel = 'Clientes Registrados';
     protected static ?string $pluralModelLabel = 'Clientes Registrados';
     protected static ?string $modelLabel = 'Clientes Registrados';
+    protected static ?string $navigationGroup = 'Clientes';
 
 
     public static function form(Form $form): Form
@@ -55,16 +56,13 @@ class CustomerResource extends Resource
                                 ->disabled(),
 
                             TextInput::make('Nombre')
-                                ->label('Nombre')
-                                ->disabled(),
+                                ->label('Nombre'),
 
                             TextInput::make('Telefono')
-                                ->label('Teléfono')
-                                ->disabled(),
+                                ->label('Teléfono'),
 
                             TextInput::make('Sexo')
-                                ->label('Sexo')
-                                ->disabled(),
+                                ->label('Sexo'),
 
                             TextInput::make('Tipo')
                                 ->label('Tipo')

@@ -60,6 +60,13 @@ class CustomerTracking extends Page
     public function buscar(): void
     {
         $this->customers = Customer::query()
+            ->with([
+                'processes.histories' => function ($query) {
+                    $query
+                        ->orderByDesc('created_at')
+                        ->orderByDesc('idHistory');
+                },
+            ])
 
             ->when(
                 filled($this->codigo),

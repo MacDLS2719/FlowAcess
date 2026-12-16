@@ -2,25 +2,37 @@
 
 namespace App\Filament\Pages;
 
-use Filament\Pages\Page;
 use App\Models\Customer;
+use Filament\Pages\Page;
+use Filament\Notifications\Notification;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithHeadings;
 
 class Reportes extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
+
     protected static string $view = 'filament.pages.reportes';
+
     protected static ?string $navigationLabel = 'Reportes';
 
     public $fechaInicio;
+
     public $fechaFin;
+
     public $estadoProceso;
+
     public $estadoCliente;
+
     public $resultados = [];
 
     /**
      * BUSCAR REPORTES
+     *
+     * Busca procesos creados dentro del rango seleccionado
+     * o procesos que tengan modificaciones dentro de ese rango.
      */
     public function buscar()
     {
@@ -35,25 +47,48 @@ class Reportes extends Page
             'fechaFin.after_or_equal' => 'La fecha final debe ser igual o posterior a la fecha inicial.',
         ]);
 
-        // FILTROS DE LOS PROCESOS
-        $filtrosProceso = function ($query) {
-            $query->whereDate('FechaInicio', '>=', $this->fechaInicio)
-                ->whereDate('FechaInicio', '<=', $this->fechaFin);
+        $inicio = $this->fechaInicio . ' 00:00:00';
+        $fin = $this->fechaFin . ' 23:59:59';
 
+        // FILTRO DE PROCESOS
+        $filtrosProceso = function ($query) use ($inicio, $fin) {
+
+            $query->where(function ($q) use ($inicio, $fin) {
+
+                // Procesos creados dentro del rango.
+                $q->whereBetween('created_at', [$inicio, $fin])
+
+                    // O procesos con modificaciones dentro del rango.
+                    ->orWhereHas('histories', function ($history) use ($inicio, $fin) {
+                        $history->whereBetween('created_at', [$inicio, $fin]);
+                    });
+            });
+
+            // Filtro opcional por estado del proceso.
             if (!empty($this->estadoProceso)) {
                 $query->where('EstadoActual', $this->estadoProceso);
             }
 
-            $query->orderByDesc('FechaInicio');
+            // Cargar el historial ordenado para obtener el último registro del proceso.
+            $query->with([
+                'histories' => function ($history) {
+                    $history
+                        ->orderByDesc('created_at')
+                        ->orderByDesc('idHistory');
+                }
+            ]);
+
+            $query->orderByDesc('created_at');
         };
 
+        // CONSULTA DE CLIENTES Y PROCESOS.
         $query = Customer::query()
             ->with([
-                'processes' => $filtrosProceso
+                'processes' => $filtrosProceso,
             ])
             ->whereHas('processes', $filtrosProceso);
 
-        // ESTADO CONTABLE DEL CLIENTE
+        // Filtro opcional por estado del cliente.
         if (!empty($this->estadoCliente)) {
             $query->where('EstadoContable', $this->estadoCliente);
         }
@@ -61,29 +96,65 @@ class Reportes extends Page
         $this->resultados = $query->get();
     }
 
+    /**
+     * PREPARAR FILAS DEL REPORTE
+     *
+     * Genera una fila por cada proceso encontrado.
+     */
+    private function obtenerFilasReporte()
+    {
+        $filas = [];
 
+        foreach ($this->resultados as $cliente) {
+
+            foreach ($cliente->processes as $proceso) {
+
+                // Último registro del proceso en ProcessHistory.
+                $historial = $proceso->histories->first();
+
+                $filas[] = [
+                    'Codigo' => $cliente->CodigoCustomer ?? '-',
+
+                    'Cliente' => $cliente->Nombre ?? '-',
+
+                    'Telefono' => $cliente->Telefono ?? '-',
+
+                    'Estado Cliente' => $cliente->EstadoContable ?? '-',
+
+                    'Estado Proceso' => $proceso->EstadoActual ?? '-',
+
+                    'Fecha Creacion' => $proceso->created_at
+                        ? $proceso->created_at->format('d/m/Y H:i')
+                        : '-',
+
+                    'Fecha Modificacion' => $historial?->created_at
+                        ? $historial->created_at->format('d/m/Y H:i')
+                        : '-',
+                ];
+            }
+        }
+
+        return collect($filas);
+    }
 
     /**
      * EXPORTAR A EXCEL
      */
     public function exportExcel()
     {
-        $data = collect($this->resultados)->map(function ($item) {
+        if (empty($this->resultados) || count($this->resultados) === 0) {
+            Notification::make()
+                ->title('No hay resultados para exportar')
+                ->warning()
+                ->send();
 
-            $proceso = $item->processes->first();
+            return;
+        }
 
-            return [
-                'Nombre' => $item->Nombre,
-                'Telefono' => $item->Telefono,
-                'Estado Cliente' => $item->EstadoCustomer,
-                'Estado Proceso' => $proceso->EstadoActual ?? 'Sin proceso',
-                'Fecha Inicio' => $proceso->FechaInicio ?? '-',
-                'Fecha Cierre' => $proceso->FechaCierre ?? '-',
-            ];
-        });
+        $data = $this->obtenerFilasReporte();
 
         return Excel::download(
-            new class($data) implements \Maatwebsite\Excel\Concerns\FromCollection {
+            new class($data) implements FromCollection, WithHeadings {
 
                 protected $data;
 
@@ -94,9 +165,21 @@ class Reportes extends Page
 
                 public function collection()
                 {
-                    return collect($this->data);
+                    return $this->data;
                 }
 
+                public function headings(): array
+                {
+                    return [
+                        'Código',
+                        'Cliente',
+                        'Teléfono',
+                        'Estado Cliente',
+                        'Estado Proceso',
+                        'Fecha Creación',
+                        'Fecha Modificación',
+                    ];
+                }
             },
             'reporte.xlsx'
         );
@@ -107,8 +190,17 @@ class Reportes extends Page
      */
     public function exportPdf()
     {
+        if (empty($this->resultados) || count($this->resultados) === 0) {
+            Notification::make()
+                ->title('No hay resultados para exportar')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         $pdf = Pdf::loadView('pdf.report', [
-            'data' => $this->resultados
+            'data' => $this->obtenerFilasReporte(),
         ]);
 
         return response()->streamDownload(

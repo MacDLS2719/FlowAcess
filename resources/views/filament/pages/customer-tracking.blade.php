@@ -173,6 +173,8 @@
 
                         <th>Registro</th>
 
+                        <th>Fecha modificación</th>
+
                         <th class="text-center">
                             Acciones
                         </th>
@@ -184,6 +186,17 @@
                 <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
 
                 @forelse($customers as $customer)
+
+                    @php
+                        $ultimaModificacion = $customer->processes
+                            ->flatMap->histories
+                            ->sortByDesc(fn ($history) => [
+                                $history->created_at?->timestamp ?? 0,
+                                $history->idHistory,
+                            ])
+                            ->first()
+                            ?->created_at;
+                    @endphp
 
                     <tr>
 
@@ -254,6 +267,17 @@
                         </td>
 
                         <td>
+                            @if($ultimaModificacion)
+                                <div>{{ $ultimaModificacion->format('d/m/Y') }}</div>
+                                <span class="text-xs text-gray-400">
+                                    {{ $ultimaModificacion->format('h:i A') }}
+                                </span>
+                            @else
+                                -
+                            @endif
+                        </td>
+
+                        <td>
 
                             <div class="flex justify-center gap-2">
 
@@ -284,7 +308,7 @@
                     <tr>
 
                         <td
-                            colspan="7"
+                            colspan="8"
                             class="text-center py-8 text-gray-500"
                         >
                             No se encontraron clientes.
@@ -324,9 +348,23 @@
                         {{-- 1. INFORMACIÓN CLIENTE --}}
                         <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg">
 
-                            <h3 class="font-semibold mb-3 text-gray-900 dark:text-white">
-                                Información del Cliente
-                            </h3>
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <h3 class="font-semibold text-gray-900 dark:text-white">
+                                    Información del Cliente
+                                </h3>
+
+                                @if($editMode && $customer)
+                                    <x-filament::button
+                                        tag="a"
+                                        href="{{ \App\Filament\Resources\CustomerResource::getUrl('edit', ['record' => $customer]) }}"
+                                        size="sm"
+                                        color="primary"
+                                        icon="heroicon-o-pencil-square"
+                                    >
+                                        Editar cliente
+                                    </x-filament::button>
+                                @endif
+                            </div>
 
                             <p><b>Código:</b> {{ $customer->CodigoCustomer }}</p>
                             <p><b>Nombre:</b> {{ $customer->Nombre }}</p>

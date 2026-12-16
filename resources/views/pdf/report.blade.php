@@ -50,45 +50,42 @@
 <table>
     <thead>
         <tr>
-            <th>Nombre</th>
+            <th>Código</th>
+            <th>Cliente</th>
             <th>Teléfono</th>
             <th>Estado Cliente</th>
             <th>Estado Proceso</th>
-            <th>Fecha</th>
+            <th>Fecha Creación</th>
+            <th>Fecha Modificación</th>
         </tr>
     </thead>
 
     <tbody>
         @foreach($data as $item)
-            @php
-                $proceso = $item->processes->first();
-            @endphp
-
             <tr>
-                <td>{{ $item->Nombre }}</td>
-                <td>{{ $item->Telefono }}</td>
+                <td>{{ $item['Codigo'] ?? '-' }}</td>
+                <td>{{ $item['Cliente'] ?? '-' }}</td>
+                <td>{{ $item['Telefono'] ?? '-' }}</td>
 
                 <td>
-                    <span class="badge {{ $item->EstadoCustomer === 'Pago' ? 'success' : 'danger' }}">
-                        {{ $item->EstadoCustomer }}
+                    <span class="badge {{ ($item['Estado Cliente'] ?? '') === 'Pago' ? 'success' : 'danger' }}">
+                        {{ $item['Estado Cliente'] ?? '-' }}
                     </span>
                 </td>
 
                 <td>
-                    @if($proceso)
-                        <span class="badge
-                            {{ $proceso->Estado === 'Entregado' ? 'success' :
-                               ($proceso->Estado === 'Derivado' ? 'info' : 'warning') }}">
-                            {{ $proceso->Estado }}
-                        </span>
-                    @else
-                        <span class="badge warning">Sin proceso</span>
-                    @endif
+                    @php
+                        $estadoProceso = $item['Estado Proceso'] ?? '-';
+                    @endphp
+                    <span class="badge
+                        {{ $estadoProceso === 'Entregado' ? 'success' :
+                           (in_array($estadoProceso, ['En Proceso', 'Proceso']) ? 'info' : 'warning') }}">
+                        {{ $estadoProceso }}
+                    </span>
                 </td>
 
-                <td>
-                    {{ $proceso->Fecha ?? '-' }}
-                </td>
+                <td>{{ $item['Fecha Creacion'] ?? '-' }}</td>
+                <td>{{ $item['Fecha Modificacion'] ?? '-' }}</td>
             </tr>
         @endforeach
     </tbody>

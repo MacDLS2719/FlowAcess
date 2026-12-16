@@ -29,6 +29,7 @@ class CustomerEntregaResource extends Resource
     protected static ?string $navigationLabel = 'Entregado';
     protected static ?string $pluralModelLabel = 'Entregados';
     protected static ?string $modelLabel = 'Entregado';
+    protected static ?string $navigationGroup = 'Clientes';
 
     public static function getEloquentQuery(): Builder
     {

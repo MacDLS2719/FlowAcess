@@ -29,6 +29,6 @@ class Process extends Model
 
     public function histories()
     {
-        return $this->hasMany(ProcessHistory::class, 'IdProcess', 'IdProcess');
+        return $this->hasMany(ProcessHistory::class, 'idProcess', 'IdProcess');
     }
 }
