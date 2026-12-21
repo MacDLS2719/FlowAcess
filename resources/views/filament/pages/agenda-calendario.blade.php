@@ -419,6 +419,7 @@
                                 <option value="">Seleccione</option>
                                 <option value="Asistio">Asistió</option>
                                 <option value="No Asistio">No asistió</option>
+                                <option value="Cancelada">Cancelar</option>
                             </select>
 
                             <textarea wire:model="appointmentNotes"
@@ -450,8 +451,11 @@
                 {{-- BOTÓN --}}
                 @if($editMode)
                     <div class="mt-6 flex justify-end">
-                        <button wire:click="save"
-                            class="agenda-calendar-save px-6 py-2 rounded-lg transition">
+                        <button type="button"
+                            wire:click="save"
+                            wire:loading.attr="disabled"
+                            wire:target="save"
+                            class="agenda-calendar-save px-6 py-2 rounded-lg transition disabled:opacity-50">
                             Guardar Cambios
                         </button>
                     </div>

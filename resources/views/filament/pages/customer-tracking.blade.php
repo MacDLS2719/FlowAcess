@@ -443,6 +443,7 @@
                                         <option value="">Seleccione</option>
                                         <option value="Asistio">Asistió</option>
                                         <option value="No Asistio">No asistió</option>
+                                        <option value="Cancelada">Cancelar</option>
                                     </select>
 
                                     {{-- NOTAS --}}
@@ -505,8 +506,11 @@
                             <div class="mt-6 border-t pt-4 flex justify-end">
 
                                 <button
+                                    type="button"
                                     wire:click="save"
-                                    class="customer-tracking-save font-semibold px-6 py-3 rounded-lg shadow-md transition"
+                                    wire:loading.attr="disabled"
+                                    wire:target="save"
+                                    class="customer-tracking-save font-semibold px-6 py-3 rounded-lg shadow-md transition disabled:opacity-50"
                                 >
                                     Guardar Cambios
                                 </button>

@@ -209,13 +209,15 @@ class AgendaCalendario extends Page
         return Availability::query()
             ->select(['IdAvailability', 'AvailableDate', 'AvailableTime', 'Status'])
             ->with([
-                'appointments' => fn ($query) => $query->select([
-                    'IdAppointment',
-                    'IdAvailability',
-                    'IdCustomer',
-                    'Status',
-                    'EstadoAgen',
-                ]),
+                'appointments' => fn ($query) => $query
+                    ->where('Status', '!=', 'Cancelada')
+                    ->select([
+                        'IdAppointment',
+                        'IdAvailability',
+                        'IdCustomer',
+                        'Status',
+                        'EstadoAgen',
+                    ]),
                 'appointments.customer' => fn ($query) => $query->select([
                     'IdCustomer',
                     'Nombre',
@@ -253,6 +255,7 @@ class AgendaCalendario extends Page
         // Appointment
         $this->appointment = $this->customer->appointments()
             ->with('availability')
+            ->latest()
             ->first();
 
         $this->hasAppointment = $this->appointment !== null;
@@ -424,6 +427,10 @@ class AgendaCalendario extends Page
     // =========================
     public function save(): void
     {
+        if (! $this->customer) {
+            return;
+        }
+
         $userId = auth()->id();
 
         $this->customer->update([
@@ -461,6 +468,14 @@ class AgendaCalendario extends Page
 
             if ($this->appointmentStatus === 'No Asistio') {
                 $status = 'Reagendar';
+            } elseif ($this->appointmentStatus === 'Cancelada') {
+                $status = 'Cancelada';
+
+                if ($this->appointment->IdAvailability) {
+                    Availability::query()
+                        ->where('IdAvailability', $this->appointment->IdAvailability)
+                        ->update(['Status' => 0]);
+                }
             }
 
             $this->appointment->update([

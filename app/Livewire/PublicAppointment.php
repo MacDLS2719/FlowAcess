@@ -19,6 +19,34 @@ class PublicAppointment extends Component
     public $showModal = false;
     public $showAlreadyScheduledModal = false;
     public $confirmData = [];
+    public int $currentMonth;
+    public int $currentYear;
+
+    public function mount(): void
+    {
+        $this->currentMonth = now()->month;
+        $this->currentYear = now()->year;
+    }
+
+    public function prevMonth(): void
+    {
+        $date = Carbon::createFromDate($this->currentYear, $this->currentMonth, 1)->subMonth();
+        $currentStart = now()->startOfMonth();
+
+        if ($date->lt($currentStart)) {
+            return;
+        }
+
+        $this->currentMonth = $date->month;
+        $this->currentYear = $date->year;
+    }
+
+    public function nextMonth(): void
+    {
+        $date = Carbon::createFromDate($this->currentYear, $this->currentMonth, 1)->addMonth();
+        $this->currentMonth = $date->month;
+        $this->currentYear = $date->year;
+    }
 
     public function validarCodigo()
     {
@@ -69,7 +97,7 @@ class PublicAppointment extends Component
     {
         $availability = Availability::find($availabilityId);
 
-        if (! $availability || $availability->Status == 1) {
+        if (! $availability || $availability->Status == 1 || $availability->AvailableDate->lt(today())) {
             $this->addError('horario', 'Horario no disponible.');
             return;
         }
@@ -120,32 +148,55 @@ class PublicAppointment extends Component
 
     public function render()
     {
-        $agendaOptions = collect();
+        $startOfMonth = Carbon::createFromDate($this->currentYear, $this->currentMonth, 1);
+        $endOfMonth = $startOfMonth->copy()->endOfMonth();
+        $today = today();
+
+        $calendarDays = [];
+        $firstDayOfWeek = $startOfMonth->dayOfWeek;
+        $totalCells = $firstDayOfWeek + $startOfMonth->daysInMonth;
+        $remainingCells = $totalCells % 7 === 0 ? 0 : 7 - ($totalCells % 7);
 
         if ($this->mostrarAgenda && $this->customer) {
-            $agendaOptions = Availability::where('Status', 0)
+            $slotsByDate = Availability::where('Status', 0)
+                ->whereDate('AvailableDate', '>=', $today->format('Y-m-d'))
+                ->whereBetween('AvailableDate', [
+                    $startOfMonth->format('Y-m-d'),
+                    $endOfMonth->format('Y-m-d'),
+                ])
                 ->orderBy('AvailableDate')
                 ->orderBy('AvailableTime')
                 ->get(['IdAvailability', 'AvailableDate', 'AvailableTime'])
                 ->groupBy(fn (Availability $availability) => $availability->AvailableDate->format('Y-m-d'))
-                ->map(function (Collection $slots, string $date) {
-                    $parsedDate = Carbon::parse($date);
+                ->map(fn (Collection $slots) => $slots->map(fn (Availability $availability) => [
+                    'id' => $availability->IdAvailability,
+                    'label' => Carbon::parse($availability->AvailableTime)->format('H:i'),
+                ])->values()->all());
 
-                    return [
-                        'value' => $date,
-                        'label' => $parsedDate->format('d M'),
-                        'weekday' => ucfirst($parsedDate->translatedFormat('l')),
-                        'slots' => $slots->map(fn (Availability $availability) => [
-                            'id' => $availability->IdAvailability,
-                            'label' => Carbon::parse($availability->AvailableTime)->format('H:i'),
-                        ])->values(),
-                    ];
-                })
-                ->values();
+            for ($day = 1; $day <= $startOfMonth->daysInMonth; $day++) {
+                $date = Carbon::createFromDate($this->currentYear, $this->currentMonth, $day);
+                $dateKey = $date->format('Y-m-d');
+                $isPast = $date->lt($today);
+                $slots = $isPast ? [] : ($slotsByDate->get($dateKey) ?? []);
+
+                $calendarDays[] = [
+                    'day' => $day,
+                    'date' => $dateKey,
+                    'label' => ucfirst($date->translatedFormat('l, d \d\e F \d\e Y')),
+                    'isPast' => $isPast,
+                    'isToday' => $date->isToday(),
+                    'slots' => $slots,
+                    'hasAvailability' => ! $isPast && count($slots) > 0,
+                ];
+            }
         }
 
         return view('livewire.public-appointment', [
-            'agendaOptions' => $agendaOptions,
+            'monthName' => ucfirst($startOfMonth->translatedFormat('F Y')),
+            'canGoPrev' => $startOfMonth->gt($today->copy()->startOfMonth()),
+            'firstDayOfWeek' => $firstDayOfWeek,
+            'remainingCells' => $remainingCells,
+            'calendarDays' => $calendarDays,
         ])
         ->layout('appointment');
     }

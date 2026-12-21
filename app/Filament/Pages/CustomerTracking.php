@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Availability;
 use App\Models\Customer;
 use Filament\Pages\Page;
 
@@ -142,9 +143,18 @@ class CustomerTracking extends Page
         $this->appointment = $this->customer
             ->appointments()
             ->with('availability')
+            ->latest()
             ->first();
 
         $this->hasAppointment = $this->appointment != null;
+
+        if ($this->appointment) {
+            $this->appointmentStatus = $this->appointment->EstadoAgen ?? null;
+            $this->appointmentNotes = $this->appointment->Notes ?? null;
+        } else {
+            $this->appointmentStatus = null;
+            $this->appointmentNotes = null;
+        }
 
         $this->showModal = true;
     }
@@ -165,6 +175,8 @@ class CustomerTracking extends Page
             'EstadoGeneral',
             'Observacion',
             'hasAppointment',
+            'appointmentStatus',
+            'appointmentNotes',
         ]);
     }
 
@@ -176,6 +188,10 @@ class CustomerTracking extends Page
 
     public function save(): void
     {
+        if (! $this->customer) {
+            return;
+        }
+
         $userId = auth()->id();
 
         $this->customer->update([
@@ -216,6 +232,14 @@ class CustomerTracking extends Page
 
             if ($this->appointmentStatus === 'No Asistio') {
                 $status = 'Reagendar';
+            } elseif ($this->appointmentStatus === 'Cancelada') {
+                $status = 'Cancelada';
+
+                if ($this->appointment->IdAvailability) {
+                    Availability::query()
+                        ->where('IdAvailability', $this->appointment->IdAvailability)
+                        ->update(['Status' => 0]);
+                }
             }
 
             $this->appointment->update([

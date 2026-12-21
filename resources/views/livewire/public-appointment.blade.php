@@ -86,6 +86,103 @@
             color: white;
             border-color: #4B5563;
         }
+        .flow-calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 6px;
+        }
+        .flow-calendar-weekday {
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 8px 4px;
+            color: #6b7280;
+        }
+        body[data-theme="dark"] .flow-calendar-weekday {
+            color: #9ca3af;
+        }
+        .flow-calendar-day {
+            min-height: 68px;
+            border-radius: 10px;
+            padding: 8px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            border: 1px solid #e5e7eb;
+            background: #ffffff;
+            transition: .2s;
+        }
+        .flow-calendar-day.available {
+            border-color: #0891b2;
+            background: #ecfeff;
+            color: #0e7490;
+            cursor: pointer;
+        }
+        .flow-calendar-day.available:hover {
+            background: #0891b2;
+            color: #ffffff;
+        }
+        .flow-calendar-day.disabled {
+            background: #f3f4f6;
+            color: #9ca3af;
+            border-color: #e5e7eb;
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .flow-calendar-day.today {
+            box-shadow: inset 0 0 0 2px #0891b2;
+        }
+        body[data-theme="dark"] .flow-calendar-day {
+            background: #1f2937;
+            border-color: #374151;
+            color: #9ca3af;
+        }
+        body[data-theme="dark"] .flow-calendar-day.available {
+            background: rgba(8, 145, 178, 0.22);
+            border-color: #06b6d4;
+            color: #67e8f9;
+        }
+        body[data-theme="dark"] .flow-calendar-day.available:hover {
+            background: #0891b2;
+            color: #ffffff;
+        }
+        body[data-theme="dark"] .flow-calendar-day.disabled {
+            background: #111827;
+            border-color: #374151;
+            color: #6b7280;
+        }
+        .flow-nav-btn {
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #d1d5db;
+            background: #ffffff;
+            color: #374151;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .flow-nav-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        body[data-theme="dark"] .flow-nav-btn {
+            background: #374151;
+            border-color: #4b5563;
+            color: #f9fafb;
+        }
+        .flow-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 999999;
+            padding: 20px;
+        }
     </style>
 
     <div
@@ -157,7 +254,7 @@
 
         {{-- ================= AGENDA ================= --}}
         @if ($mostrarAgenda && $customer)
-            <div x-data="{ fechas: @js($agendaOptions), fechaSeleccionada: null, horarioSeleccionado: null }">
+            <div x-data="{ modalDia: null, horarioSeleccionado: null }">
             {{-- INFO CLIENTE --}}
             <div class="flow-info-box" style="margin-bottom: 20px; padding: 20px; border-radius: 10px;">
                 <h3 style="font-weight: bold; margin-bottom: 15px;">{{ __('appointment.your_info') }}</h3>
@@ -169,39 +266,118 @@
                 </div>
             </div>
 
-            {{-- FECHAS --}}
-            <div style="margin-bottom: 20px;">
-                <h3 style="font-weight: bold; margin-bottom: 15px;">{{ __('appointment.select_date') }}</h3>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 10px;">
-                    <template x-for="fecha in fechas" :key="fecha.value">
+            {{-- CALENDARIO --}}
+            <div style="margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; gap: 10px;">
+                    <h3 style="font-weight: bold; margin: 0;">{{ __('appointment.select_date') }}</h3>
+
+                    <div style="display: flex; align-items: center; gap: 8px;">
                         <button
                             type="button"
-                            x-on:click="fechaSeleccionada = fecha.value; horarioSeleccionado = null"
-                            class="flow-select-btn"
-                            :class="{ 'active': fechaSeleccionada === fecha.value }"
-                            style="
-                                padding: 12px;
-                                border-radius: 10px;
-                                cursor: pointer;
-                                transition: .2s;
-                                display: flex;
-                                flex-direction: column;
-                                align-items: center;
-                                justify-content: center;
-                            "
+                            wire:click="prevMonth"
+                            x-on:click="modalDia = null; horarioSeleccionado = null"
+                            class="flow-nav-btn"
+                            @if(!$canGoPrev) disabled @endif
                         >
-                            <span style="font-weight: bold;" x-text="fecha.label"></span>
-                            <span style="font-size: 0.75rem; margin-top: 4px; opacity: 0.8;" x-text="fecha.weekday"></span>
+                            ←
                         </button>
-                    </template>
+
+                        <span style="font-weight: 700; min-width: 130px; text-align: center; text-transform: capitalize;">
+                            {{ $monthName }}
+                        </span>
+
+                        <button
+                            type="button"
+                            wire:click="nextMonth"
+                            x-on:click="modalDia = null; horarioSeleccionado = null"
+                            class="flow-nav-btn"
+                        >
+                            →
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flow-calendar-grid">
+                    @foreach(['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'] as $weekday)
+                        <div class="flow-calendar-weekday">{{ $weekday }}</div>
+                    @endforeach
+
+                    @for($i = 0; $i < $firstDayOfWeek; $i++)
+                        <div></div>
+                    @endfor
+
+                    @foreach($calendarDays as $dayInfo)
+                        @if($dayInfo['hasAvailability'])
+                            <button
+                                type="button"
+                                x-on:click="modalDia = @js($dayInfo); horarioSeleccionado = null"
+                                class="flow-calendar-day available {{ $dayInfo['isToday'] ? 'today' : '' }}"
+                            >
+                                <span style="font-weight: 700; font-size: 1rem;">{{ $dayInfo['day'] }}</span>
+                                <span style="font-size: 0.7rem; font-weight: 600;">
+                                    {{ count($dayInfo['slots']) }} disp.
+                                </span>
+                            </button>
+                        @else
+                            <button
+                                type="button"
+                                disabled
+                                class="flow-calendar-day disabled {{ $dayInfo['isToday'] ? 'today' : '' }}"
+                            >
+                                <span style="font-weight: 700; font-size: 1rem;">{{ $dayInfo['day'] }}</span>
+                                <span style="font-size: 0.65rem;">
+                                    {{ $dayInfo['isPast'] ? 'Pasado' : 'Sin cupo' }}
+                                </span>
+                            </button>
+                        @endif
+                    @endforeach
+
+                    @for($i = 0; $i < $remainingCells; $i++)
+                        <div></div>
+                    @endfor
                 </div>
             </div>
 
-            {{-- HORARIOS --}}
-            <div x-cloak x-show="fechaSeleccionada !== null" style="margin-bottom: 25px;">
-                    <h3 style="font-weight: bold; margin-bottom: 15px;">{{ __('appointment.select_time') }}</h3>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 10px;">
-                        <template x-for="horario in (fechas.find(fecha => fecha.value === fechaSeleccionada)?.slots ?? [])" :key="horario.id">
+            {{-- MODAL HORARIOS DISPONIBLES --}}
+            <div
+                x-cloak
+                x-show="modalDia !== null"
+                class="flow-modal-overlay"
+            >
+                <div
+                    class="flow-modal"
+                    x-on:click.outside="modalDia = null; horarioSeleccionado = null"
+                    style="
+                        width: 100%;
+                        max-width: 460px;
+                        max-height: 90vh;
+                        overflow-y: auto;
+                        margin: 0 auto;
+                        background:white;
+                        border-radius:15px;
+                        padding:25px;
+                        box-shadow:0 20px 50px rgba(0,0,0,.25);
+                    "
+                >
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                        <h3 class="flow-modal-title" style="font-size: 1.15rem; font-weight: bold; margin:0;">
+                            {{ __('appointment.select_time') }}
+                        </h3>
+
+                        <button
+                            type="button"
+                            x-on:click="modalDia = null; horarioSeleccionado = null"
+                            class="flow-close"
+                            style="border:none; background:#f3f4f6; color:#374151; width:32px; height:32px; border-radius:8px; cursor:pointer; font-weight:bold;"
+                        >
+                            ✖
+                        </button>
+                    </div>
+
+                    <p style="font-size: 0.9rem; color: #6b7280; margin-bottom: 18px;" x-text="modalDia?.label"></p>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin-bottom: 20px;">
+                        <template x-for="horario in (modalDia?.slots ?? [])" :key="horario.id">
                             <button
                                 type="button"
                                 x-on:click="horarioSeleccionado = horario.id"
@@ -211,36 +387,48 @@
                                     padding: 12px;
                                     border-radius: 10px;
                                     cursor: pointer;
+                                    font-weight: 600;
                                     transition: .2s;
                                 "
                                 x-text="horario.label"
                             ></button>
                         </template>
                     </div>
-                </div>
 
-            {{-- BOTÓN --}}
-            @error('horario')
-                <small style="color:#ef4444; display: block; margin-bottom: 10px;">{{ $message }}</small>
-            @enderror
-            <div x-cloak x-show="horarioSeleccionado !== null">
-                <button
-                    x-on:click="$wire.guardarCita(horarioSeleccionado)"
-                    wire:loading.attr="disabled"
-                    wire:target="guardarCita"
-                    class="flow-btn"
-                    style="
-                        width:100%;
-                        padding:14px;
-                        border:none;
-                        border-radius:10px;
-                        font-weight:bold;
-                        cursor:pointer;
-                        font-size: 1.125rem;
-                    "
-                >
-                    {{ __('appointment.confirm_btn') }}
-                </button>
+                    @error('horario')
+                        <small style="color:#ef4444; display: block; margin-bottom: 12px;">{{ $message }}</small>
+                    @enderror
+
+                    <div style="display: flex; gap: 10px;">
+                        <button
+                            type="button"
+                            x-on:click="modalDia = null; horarioSeleccionado = null"
+                            class="flow-close"
+                            style="flex: 1; padding: 12px; background: #f3f4f6; color: #374151; border: none; border-radius: 10px; font-weight: 600; cursor: pointer;"
+                        >
+                            {{ __('appointment.close') }}
+                        </button>
+
+                        <button
+                            type="button"
+                            x-show="horarioSeleccionado !== null"
+                            x-on:click="$wire.guardarCita(horarioSeleccionado)"
+                            wire:loading.attr="disabled"
+                            wire:target="guardarCita"
+                            class="flow-btn"
+                            style="
+                                flex: 2;
+                                padding: 12px;
+                                border: none;
+                                border-radius: 10px;
+                                font-weight: bold;
+                                cursor: pointer;
+                            "
+                        >
+                            {{ __('appointment.confirm_btn') }}
+                        </button>
+                    </div>
+                </div>
             </div>
             </div>
         @endif
